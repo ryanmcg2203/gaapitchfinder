@@ -19,7 +19,6 @@ STATIC_URLS = (
     ("/about.html", 0.7),
     ("/privacy.html", 0.5),
     ("/donate.html", 0.6),
-    ("/donate-thanks.html", 0.4),
     ("/blog/", 0.8),
 )
 LEGACY_REDIRECTS = {

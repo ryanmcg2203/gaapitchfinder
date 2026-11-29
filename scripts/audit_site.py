@@ -48,15 +48,6 @@ from site_build_utils import DATASET_PATH, ROOT_DIR, SITE_DIR, load_rows
 
 
 SAFE_SCHEMES = {"", "http", "https", "mailto"}
-REQUIRED_META_PAGES = {
-    "index.html",
-    "about.html",
-    "dataset.html",
-    "data-quality.html",
-    "donate.html",
-    "directions.html",
-    "pitch-of-the-day.html",
-}
 PRIVACY_SERVICES = (
     "Google Analytics",
     "CARTO",
@@ -79,8 +70,8 @@ class PageParser(HTMLParser):
         super().__init__()
         self.title = ""
         self.in_title = False
-        self.description = False
-        self.canonical = False
+        self.description = ""
+        self.canonical = ""
         self.json_ld = False
         self.noindex = False
         self.links = []
@@ -89,12 +80,12 @@ class PageParser(HTMLParser):
         attrs = dict(attrs)
         if tag == "title":
             self.in_title = True
-        if tag == "meta" and attrs.get("name") == "description" and attrs.get("content"):
-            self.description = True
+        if tag == "meta" and attrs.get("name") == "description":
+            self.description = attrs.get("content", "").strip()
         if tag == "meta" and attrs.get("name") == "robots":
             self.noindex = "noindex" in attrs.get("content", "").lower()
         if tag == "link" and attrs.get("rel") == "canonical" and attrs.get("href"):
-            self.canonical = True
+            self.canonical = attrs["href"].strip()
         if tag == "script" and attrs.get("type") == "application/ld+json":
             self.json_ld = True
         if tag == "a":
@@ -121,12 +112,12 @@ def audit_html_file(path, site_dir=SITE_DIR):
     parser.feed(page_html)
     errors = []
 
-    if rel_path.as_posix() in REQUIRED_META_PAGES:
+    if not parser.noindex:
         if not parser.title:
             errors.append("missing <title>")
         if not parser.description:
             errors.append("missing meta description")
-        if not parser.canonical and rel_path.name != "404.html":
+        if not parser.canonical:
             errors.append("missing canonical link")
     if rel_path.as_posix() == "index.html" and not parser.json_ld:
         errors.append("homepage missing JSON-LD")
@@ -254,6 +245,43 @@ def audit_sitemap():
         if rel_path not in sitemap_paths:
             errors.append(f"generated HTML page missing from sitemap: {rel_path}")
     return errors
+
+
+def audit_robots_txt():
+    path = SITE_DIR / "robots.txt"
+    if not path.exists():
+        return ["site/robots.txt does not exist"]
+    content = path.read_text()
+    errors = []
+    if "User-agent: OAI-SearchBot" not in content or "Allow: /" not in content:
+        errors.append("robots.txt does not explicitly allow OAI-SearchBot")
+    if "User-agent: GPTBot" not in content or "Disallow: /" not in content:
+        errors.append("robots.txt does not preserve the GPTBot training preference")
+    if "Sitemap: https://gaapitchfinder.com/sitemap.xml" not in content:
+        errors.append("robots.txt does not reference the canonical sitemap")
+    return errors
+
+
+def audit_llms_txt():
+    path = SITE_DIR / "llms.txt"
+    if not path.exists():
+        return ["site/llms.txt does not exist"]
+    content = path.read_text()
+    required_links = (
+        "https://gaapitchfinder.com/",
+        "https://gaapitchfinder.com/clubs/",
+        "https://gaapitchfinder.com/counties/",
+        "https://gaapitchfinder.com/dataset.html",
+        "https://gaapitchfinder.com/downloads/gaapitchfinder.csv",
+        "https://gaapitchfinder.com/downloads/gaapitchfinder.geojson",
+        "https://gaapitchfinder.com/downloads/schema.json",
+        "https://gaapitchfinder.com/data-quality.html",
+    )
+    return [
+        f"llms.txt is missing required link: {url}"
+        for url in required_links
+        if url not in content
+    ]
 
 
 def public_metadata_errors(metadata, dataset_html, readme):
@@ -461,6 +489,8 @@ def main():
     failures.extend(static_page_output_errors(metadata))
     failures.extend(audit_data_json())
     failures.extend(audit_sitemap())
+    failures.extend(audit_robots_txt())
+    failures.extend(audit_llms_txt())
     failures.extend(audit_public_metadata())
     failures.extend(audit_data_quality())
     failures.extend(audit_dataset_downloads())

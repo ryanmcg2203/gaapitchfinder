@@ -1,0 +1,26 @@
+# GAA Pitch Finder
+
+> GAA Pitch Finder is a public map and open dataset of GAA club pitches in Ireland and around the world. The site is maintained by Ryan McGuinness and is independent of the Gaelic Athletic Association.
+
+## Start here
+
+- [Map](https://gaapitchfinder.com/): interactive map with club, pitch, county, and place search.
+- [Club directory](https://gaapitchfinder.com/clubs/): crawlable HTML pages for clubs and their recorded pitch details.
+- [County directory](https://gaapitchfinder.com/counties/): crawlable HTML pages for Irish counties and their clubs.
+- [Directions](https://gaapitchfinder.com/directions.html): browse recorded pitches and Google Maps direction links.
+
+## Data and methodology
+
+- [Open dataset](https://gaapitchfinder.com/dataset.html): dataset description, schema, licensing, and stable downloads.
+- [CSV download](https://gaapitchfinder.com/downloads/gaapitchfinder.csv): latest published CSV dataset.
+- [GeoJSON download](https://gaapitchfinder.com/downloads/gaapitchfinder.geojson): latest published GeoJSON dataset.
+- [Dataset schema](https://gaapitchfinder.com/downloads/schema.json): machine-readable field definitions.
+- [Data quality](https://gaapitchfinder.com/data-quality.html): public quality metrics, provenance, freshness, and limitations.
+- [GitHub repository](https://github.com/ryanmcg2203/gaapitchfinder): source code, canonical data, and build scripts.
+
+The public pages report recorded club and pitch information from the dataset. Coordinates, place labels, elevation, rainfall, and external links should be treated as dataset fields rather than as a guarantee of current facilities or access.
+
+## Background
+
+- [About the project](https://gaapitchfinder.com/about.html)
+- [Blog](https://gaapitchfinder.com/blog/)
