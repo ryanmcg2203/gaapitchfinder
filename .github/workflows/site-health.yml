@@ -1,0 +1,82 @@
+name: Monitor public site health
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-public-endpoints:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check TLS, redirects, and public discovery files
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          check_tls_expiry() {
+            local host="$1"
+            local end_date end_epoch now_epoch days_remaining
+
+            end_date="$(
+              echo | openssl s_client \
+                -connect "${host}:443" \
+                -servername "$host" \
+                2>/dev/null |
+                openssl x509 -noout -enddate |
+                sed 's/^notAfter=//'
+            )"
+            end_epoch="$(date -d "$end_date" +%s)"
+            now_epoch="$(date +%s)"
+            days_remaining="$(( (end_epoch - now_epoch) / 86400 ))"
+
+            echo "$host certificate expires in ${days_remaining} days (${end_date})"
+            if (( days_remaining < 14 )); then
+              echo "ERROR: $host certificate expires in less than 14 days" >&2
+              return 1
+            fi
+          }
+
+          check_response() {
+            local url="$1"
+            local expected_status="$2"
+            local headers status
+
+            headers="$(curl --silent --show-error --head --max-time 20 "$url")"
+            status="$(printf '%s\n' "$headers" | awk 'toupper($1) ~ /^HTTP/ { code=$2 } END { print code }')"
+            echo "$url -> HTTP $status"
+            if [[ "$status" != "$expected_status" ]]; then
+              echo "ERROR: expected HTTP $expected_status from $url" >&2
+              return 1
+            fi
+          }
+
+          check_redirect() {
+            local url="$1"
+            local expected_location="$2"
+            local headers location
+
+            headers="$(curl --silent --show-error --head --max-time 20 "$url")"
+            location="$(
+              printf '%s\n' "$headers" |
+                awk 'BEGIN { IGNORECASE=1 } /^location:/ { sub(/\r$/, ""); sub(/^[^:]*:[[:space:]]*/, ""); print; exit }'
+            )"
+            echo "$url -> Location: $location"
+            if [[ "$location" != "$expected_location" ]]; then
+              echo "ERROR: expected Location $expected_location from $url" >&2
+              return 1
+            fi
+          }
+
+          check_tls_expiry gaapitchfinder.com
+          check_tls_expiry www.gaapitchfinder.com
+          check_response https://gaapitchfinder.com/ 200
+          check_response https://www.gaapitchfinder.com/ 301
+          check_redirect https://www.gaapitchfinder.com/ https://gaapitchfinder.com/
+
+          for path in robots.txt sitemap.xml llms.txt; do
+            check_response "https://gaapitchfinder.com/$path" 200
+          done
