@@ -13,6 +13,8 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from audit_site import (  # noqa: E402
     audit_html_file,
+    audit_llms_txt,
+    audit_robots_txt,
     data_quality_output_errors,
     public_metadata_errors,
 )
@@ -48,6 +50,21 @@ class SiteAuditTests(unittest.TestCase):
 
         self.assertIn("loads Google Analytics before consent", errors)
         self.assertIn("connects to Google Analytics before consent", errors)
+
+    def test_html_audit_requires_metadata_on_indexable_pages(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            site_dir = Path(temporary_directory)
+            page_path = site_dir / "club.html"
+            page_path.write_text("<html><head><title>Club</title></head></html>")
+
+            errors = audit_html_file(page_path, site_dir)
+
+        self.assertIn("missing meta description", errors)
+        self.assertIn("missing canonical link", errors)
+
+    def test_robots_and_llms_contracts_are_current(self):
+        self.assertEqual(audit_robots_txt(), [])
+        self.assertEqual(audit_llms_txt(), [])
 
     def test_public_metadata_audit_rejects_stale_outputs(self):
         metadata = DatasetMetadata(1989, "2026-08-06", "a" * 40)

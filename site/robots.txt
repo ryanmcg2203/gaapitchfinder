@@ -1,4 +1,12 @@
 User-agent: *
 Allow: /
 
+# Make the site's AI search preference explicit. OAI-SearchBot is allowed to
+# discover and cite public pages; GPTBot is not allowed for training crawls.
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Disallow: /
+
 Sitemap: https://gaapitchfinder.com/sitemap.xml
